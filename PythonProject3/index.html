@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI API Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #0a0910; }
+        .glass-panel { background: rgba(26, 24, 42, 0.6); backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .btn-primary { background: #6d28d9; transition: background-color 0.3s ease; }
+        .btn-primary:hover { background: #5b21b6; }
+        ::-webkit-scrollbar { width: 8px; } ::-webkit-scrollbar-track { background: transparent; } ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 10px; }
+        .loader { width: 18px; height: 18px; border: 2px solid #FFF; border-bottom-color: transparent; border-radius: 50%; display: inline-block; box-sizing: border-box; animation: rotation 1s linear infinite; }
+        @keyframes rotation { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="text-gray-200">
+    <div class="container mx-auto p-4 sm:p-8 h-screen flex flex-col">
+        <header class="text-center mb-8 flex-shrink-0">
+            <h1 class="text-4xl md:text-5xl font-bold text-white tracking-tight">AI-Powered API Generator</h1>
+            <p class="text-md text-gray-400 mt-2">Transform Raw Code into a Live, Deployed API</p>
+        </header>
+        <main class="grid grid-cols-1 lg:grid-cols-2 gap-8 flex-grow min-h-0">
+            <div class="glass-panel rounded-2xl p-6 flex flex-col">
+                <h2 class="text-xl font-semibold mb-4 text-white flex-shrink-0">1. Provide Your Code</h2>
+                 <textarea id="codeInput" class="w-full h-full p-4 bg-black/30 border border-white/10 rounded-lg font-mono text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none resize-none" placeholder="Paste your Python code here..."></textarea>
+                 <button id="deployBtn" class="btn-primary w-full text-white font-bold py-3 px-4 rounded-lg mt-4 flex items-center justify-center gap-2">
+                    <span id="deployBtn-text">Generate & Deploy API</span>
+                    <div id="deployBtn-loader" class="loader hidden"></div>
+                </button>
+            </div>
+            <div class="glass-panel rounded-2xl p-6 flex flex-col">
+                <h2 class="text-xl font-semibold mb-4 text-white flex-shrink-0">2. Get Your Live API</h2>
+                <div id="outputPanel" class="flex-grow bg-black/30 border border-white/10 rounded-lg p-4 font-mono text-sm overflow-auto">
+                    <div id="placeholder" class="text-gray-500">Your deployed API details will appear here...</div>
+                    <div id="results" class="hidden">
+                        <div class="mb-4"><label class="block text-purple-300 text-xs font-bold mb-1">STATUS</label><span id="statusText" class="text-green-400"></span></div>
+                        <div class="mb-4"><label class="block text-purple-300 text-xs font-bold mb-1">LIVE URL</label><input id="liveUrl" type="text" readonly class="w-full p-2 bg-black/50 border-none rounded text-gray-300 font-mono text-sm"></div>
+                        <div><label class="block text-purple-300 text-xs font-bold mb-1">API KEY</label><input id="apiKey" type="text" readonly class="w-full p-2 bg-black/50 border-none rounded text-gray-300 font-mono text-sm"></div>
+                    </div>
+                </div>
+                <button id="testApiBtn" class="btn-primary w-full text-white font-bold py-3 px-4 rounded-lg mt-4 hidden">3. Test Live API</button>
+            </div>
+        </main>
+    </div>
+    <div id="apiTesterModal" class="fixed inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center p-4 hidden z-50">
+        <div class="glass-panel rounded-2xl shadow-xl max-w-6xl w-full h-[90vh] flex flex-col">
+            <div class="p-4 border-b border-white/10 flex justify-between items-center">
+                <h2 class="text-2xl font-bold text-white">Live API Interaction Panel</h2>
+                <button id="modalCloseBtn" class="text-gray-400 hover:text-white text-3xl">&times;</button>
+            </div>
+            <div class="flex-grow flex overflow-hidden">
+                <div id="endpointsList" class="w-1/3 border-r border-white/10 overflow-y-auto p-2"></div>
+                <div class="w-2/3 flex flex-col p-4 overflow-y-auto">
+                    <div id="requestPanel" class="hidden">
+                        <div class="flex items-center gap-2 mb-4"><span id="reqMethod" class="font-bold text-sm text-white px-3 py-1 rounded-md"></span><span id="reqPath" class="font-mono text-lg text-gray-300"></span></div>
+                        <div id="pathParamsContainer" class="mb-4"></div>
+                        <div id="bodyContainer" class="hidden mb-4"><label class="font-semibold text-gray-300 mb-1 block">Request Body</label><textarea id="bodyInput" class="w-full h-32 p-2 border border-white/10 rounded-md font-mono text-sm bg-black/30"></textarea></div>
+                        <button id="sendRequestBtn" class="bg-blue-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-blue-500">Send Request</button>
+                    </div>
+                    <div class="mt-6 flex-grow flex flex-col min-h-0">
+                        <h3 class="font-semibold text-gray-300 mb-1">Live Response</h3>
+                        <div id="responseLoader" class="loader my-4 hidden"></div>
+                        <div id="responseContainer" class="p-2 bg-black/20 border border-white/10 rounded-lg flex-grow min-h-0 flex flex-col">
+                            <div class="flex items-center gap-2 mb-2"><span class="font-semibold text-gray-400">Status:</span><span id="resStatus" class="font-bold"></span></div>
+                            <pre id="resBody" class="flex-grow text-sm overflow-auto bg-black/30 p-2 rounded-md"></pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div id="messageBox" class="fixed bottom-5 right-5 bg-red-600 text-white py-3 px-5 rounded-lg shadow-lg hidden"></div>
+
+    <script>
+    window.onload = () => {
+        const API_URL = "http://127.0.0.1:5001";
+        let currentCodebase = null;
+        let currentBlueprint = null;
+        let deploymentInfo = null;
+        
+        const ui = {
+            codeInput: document.getElementById('codeInput'),
+            deployBtn: document.getElementById('deployBtn'),
+            deployBtnText: document.getElementById('deployBtn-text'),
+            deployBtnLoader: document.getElementById('deployBtn-loader'),
+            outputPanel: document.getElementById('outputPanel'),
+            placeholder: document.getElementById('placeholder'),
+            results: document.getElementById('results'),
+            statusText: document.getElementById('statusText'),
+            liveUrl: document.getElementById('liveUrl'),
+            apiKey: document.getElementById('apiKey'),
+            testApiBtn: document.getElementById('testApiBtn'),
+            messageBox: document.getElementById('messageBox'),
+            modal: {
+                shell: document.getElementById('apiTesterModal'),
+                closeBtn: document.getElementById('modalCloseBtn'),
+                endpointsList: document.getElementById('endpointsList'),
+                requestPanel: document.getElementById('requestPanel'),
+                reqMethod: document.getElementById('reqMethod'),
+                reqPath: document.getElementById('reqPath'),
+                pathParamsContainer: document.getElementById('pathParamsContainer'),
+                bodyContainer: document.getElementById('bodyContainer'),
+                bodyInput: document.getElementById('bodyInput'),
+                sendRequestBtn: document.getElementById('sendRequestBtn'),
+                responseLoader: document.getElementById('responseLoader'),
+                responseContainer: document.getElementById('responseContainer'),
+                resStatus: document.getElementById('resStatus'),
+                resBody: document.getElementById('resBody'),
+            }
+        };
+
+        ui.deployBtn.addEventListener('click', handleDeployWorkflow);
+        ui.testApiBtn.addEventListener('click', openApiTester);
+        ui.modal.closeBtn.addEventListener('click', () => ui.modal.shell.classList.add('hidden'));
+        
+        async function handleDeployWorkflow() {
+            const code = ui.codeInput.value;
+            if (!code.trim()) {
+                showError("Please paste some code first.");
+                return;
+            }
+            setLoading(true);
+            resetOutput();
+            currentCodebase = { "main.py": code };
+            try {
+                updateStatus("Step 1/3: AI is comprehending the code...");
+                const manifest = await fetchApi('/comprehend', { code });
+
+                updateStatus("Step 2/3: AI is designing the API architecture...");
+                const blueprintList = await fetchApi('/design', manifest);
+                currentBlueprint = blueprintList;
+
+                updateStatus("Step 3/3: Generating and deploying live API...");
+                const deployPayload = {
+                    api_blueprint: blueprintList,
+                    codebase: currentCodebase
+                };
+                deploymentInfo = await fetchApi('/deploy', deployPayload);
+                
+                setLoading(false);
+                displayResults(deploymentInfo);
+            } catch (error) {
+                setLoading(false);
+                showError(`Workflow failed: ${error.message}`);
+                updateStatus(`Error: ${error.message}`, true);
+            }
+        }
+
+        function openApiTester() {
+            if (!currentBlueprint || !deploymentInfo) return;
+            ui.modal.shell.classList.remove('hidden');
+            renderEndpointsList();
+            if (currentBlueprint.length > 0) {
+                selectEndpoint(currentBlueprint[0]);
+            }
+        }
+
+        function renderEndpointsList() {
+            ui.modal.endpointsList.innerHTML = '';
+            currentBlueprint.forEach(endpoint => {
+                const btn = document.createElement('button');
+                btn.className = 'w-full text-left p-2 text-sm hover:bg-white/10 rounded-md flex items-center gap-4';
+                const method = endpoint.method.toUpperCase();
+                let color = getMethodColor(method);
+                btn.innerHTML = `<span class="font-bold text-xs text-white px-2 py-1 rounded-md ${color} w-16 text-center">${method}</span> <span class="font-mono text-gray-300">${endpoint.path}</span>`;
+                btn.onclick = () => selectEndpoint(endpoint);
+                ui.modal.endpointsList.appendChild(btn);
+            });
+        }
+
+        function selectEndpoint(endpoint) {
+            ui.modal.requestPanel.dataset.endpoint = JSON.stringify(endpoint);
+            ui.modal.reqMethod.textContent = endpoint.method;
+            ui.modal.reqMethod.className = `font-bold text-sm text-white px-3 py-1 rounded-md ${getMethodColor(endpoint.method)}`;
+            ui.modal.reqPath.textContent = endpoint.path;
+            
+            const pathParams = endpoint.path.match(/<([^>]+)>/g) || [];
+            ui.modal.pathParamsContainer.innerHTML = '';
+            if(pathParams.length > 0) {
+                pathParams.forEach(param => {
+                    const paramName = param.replace(/[<>]/g, '');
+                    const inputGroup = document.createElement('div');
+                    inputGroup.className = 'mb-2';
+                    inputGroup.innerHTML = `<label class="text-sm font-semibold text-gray-400">${paramName}</label><input type="text" data-param-name="${paramName}" class="w-full p-1 mt-1 bg-black/30 border border-white/10 rounded text-gray-200">`;
+                    ui.modal.pathParamsContainer.appendChild(inputGroup);
+                });
+            }
+
+            if (['POST', 'PUT', 'PATCH'].includes(endpoint.method)) {
+                ui.modal.bodyContainer.classList.remove('hidden');
+            } else {
+                ui.modal.bodyContainer.classList.add('hidden');
+            }
+            ui.modal.requestPanel.classList.remove('hidden');
+        }
+
+        ui.modal.sendRequestBtn.addEventListener('click', async () => {
+            const endpoint = JSON.parse(ui.modal.requestPanel.dataset.endpoint);
+            let livePath = endpoint.path;
+            ui.modal.pathParamsContainer.querySelectorAll('input').forEach(input => {
+                livePath = livePath.replace(`<${input.dataset.paramName}>`, encodeURIComponent(input.value));
+            });
+            
+            const reqOptions = { method: endpoint.method, headers: {} };
+            if (endpoint.security_needed && deploymentInfo.api_key) {
+                reqOptions.headers['X-API-Key'] = deploymentInfo.api_key;
+            }
+            if (['POST', 'PUT', 'PATCH'].includes(endpoint.method)) {
+                reqOptions.headers['Content-Type'] = 'application/json';
+                reqOptions.body = ui.modal.bodyInput.value;
+            }
+
+            ui.modal.responseLoader.classList.remove('hidden');
+            ui.modal.resStatus.textContent = '';
+            ui.modal.resBody.textContent = '';
+
+            try {
+                const response = await fetch(`${deploymentInfo.live_url}${livePath}`, reqOptions);
+                ui.modal.resStatus.textContent = `${response.status} ${response.statusText}`;
+                ui.modal.resStatus.style.color = response.ok ? '#4ade80' : '#f87171';
+                const responseBody = await response.text();
+                try {
+                    ui.modal.resBody.textContent = JSON.stringify(JSON.parse(responseBody), null, 2);
+                } catch {
+                    ui.modal.resBody.textContent = responseBody;
+                }
+            } catch (error) {
+                ui.modal.resStatus.textContent = 'Network Error';
+                ui.modal.resStatus.style.color = '#f87171';
+                ui.modal.resBody.textContent = "Could not connect to the deployed API server. It may have crashed or is still starting up. Check the Python console for errors.";
+            } finally {
+                ui.modal.responseLoader.classList.add('hidden');
+            }
+        });
+
+        function setLoading(isLoading) {
+            if (isLoading) {
+                ui.deployBtn.disabled = true;
+                ui.deployBtnText.classList.add('hidden');
+                ui.deployBtnLoader.classList.remove('hidden');
+            } else {
+                ui.deployBtn.disabled = false;
+                ui.deployBtnText.classList.remove('hidden');
+                ui.deployBtnLoader.classList.add('hidden');
+            }
+        }
+
+        function resetOutput() {
+            ui.placeholder.classList.remove('hidden');
+            ui.results.classList.add('hidden');
+            ui.testApiBtn.classList.add('hidden');
+            ui.statusText.textContent = '';
+        }
+
+        function updateStatus(message, isError = false) {
+            ui.placeholder.classList.add('hidden');
+            ui.results.classList.remove('hidden');
+            ui.statusText.textContent = message;
+            ui.statusText.style.color = isError ? '#f87171' : '#4ade80';
+        }
+
+        function displayResults(data) {
+            updateStatus(data.message);
+            ui.liveUrl.value = data.live_url;
+            ui.apiKey.value = data.api_key || 'N/A (No security required)';
+            ui.testApiBtn.classList.remove('hidden');
+        }
+
+        function getMethodColor(method) {
+            const upperMethod = method.toUpperCase();
+            if (upperMethod === 'GET') return 'bg-green-600';
+            if (upperMethod === 'POST') return 'bg-orange-500';
+            if (upperMethod === 'PUT') return 'bg-blue-600';
+            if (upperMethod === 'DELETE') return 'bg-red-600';
+            return 'bg-gray-500';
+        }
+        
+        async function fetchApi(endpoint, body) {
+            const response = await fetch(`${API_URL}${endpoint}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+            if (!response.ok) {
+                const errorData = await response.json().catch(() => ({ description: "An unknown server error occurred." }));
+                throw new Error(errorData.description || `Request to ${endpoint} failed with status ${response.status}`);
+            }
+            return response.json();
+        }
+
+        function showError(message) {
+            ui.messageBox.textContent = message;
+            ui.messageBox.classList.remove('hidden');
+            setTimeout(() => ui.messageBox.classList.add('hidden'), 5000);
+        }
+        
+        ui.codeInput.value = `import os
+
+def list_files(directory: str):
+    """Lists all files in a given directory."""
+    # A safe example implementation
+    if directory == 'safe':
+        return os.listdir('.')
+    return []
+
+def create_user(username: str, email: str):
+    """Creates a new user and returns a confirmation."""
+    return {"status": "success", "user_created": {"username": username, "email": email}}`;
+    };
+    </script>
+</body>
+</html>

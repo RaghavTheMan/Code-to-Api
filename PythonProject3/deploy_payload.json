@@ -1,0 +1,31 @@
+{
+  "api_blueprint": {
+    "api_blueprint": [
+      {
+        "function": {
+            "name": "list_files",
+            "file": "main.py",
+            "description": "Lists all files in a given directory.",
+            "parameters": [{"name": "directory", "type": "str"}]
+        },
+        "method": "GET",
+        "path": "/files/list/<directory>",
+        "security_needed": true
+      },
+      {
+        "function": {
+            "name": "get_file_size",
+            "file": "main.py",
+            "description": "Gets the size of a file.",
+            "parameters": [{"name": "filepath", "type": null}]
+        },
+        "method": "POST",
+        "path": "/files/size",
+        "security_needed": false
+      }
+    ]
+  },
+  "codebase": {
+    "main.py": "import os\n\ndef list_files(directory: str):\n    \"\"\"Lists all files in a given directory.\"\"\"\n    # Use a safe directory for testing\n    if directory == 'safe':\n        return os.listdir('.')\n    return []\n\ndef get_file_size(filepath):\n    return os.path.getsize(filepath)"
+  }
+}
